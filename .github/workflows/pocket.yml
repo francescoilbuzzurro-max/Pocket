@@ -1,0 +1,142 @@
+# Compila Pocket su un Mac nel cloud di GitHub (gratis per i repository pubblici).
+# A ogni invio di modifiche produce:
+#   - "Pocket-ipa": il file Pocket.ipa (NON firmato) da installare con Sideloadly;
+#   - il risultato dei test automatici eseguiti su un simulatore iPhone.
+# Se qualcosa va storto, il riepilogo della run mostra gli errori da copiare.
+
+name: Pocket - compila e testa
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: pocket-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Compila Pocket.ipa
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - name: Scarica il codice
+        uses: actions/checkout@v4
+
+      - name: Versione di Xcode
+        run: xcodebuild -version
+
+      - name: Compila per iPhone
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Pocket.xcodeproj \
+            -scheme Pocket \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build.log
+
+      - name: Crea Pocket.ipa
+        run: |
+          APP="build/Build/Products/Release-iphoneos/Pocket.app"
+          test -d "$APP"
+          rm -rf Payload Pocket.ipa
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry Pocket.ipa Payload
+          ls -lh Pocket.ipa
+
+      - name: Salva Pocket.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pocket-ipa
+          path: Pocket.ipa
+          retention-days: 30
+
+      - name: Riepilogo degli errori
+        if: failure()
+        run: |
+          {
+            echo "## Errori di compilazione"
+            echo "Copia il testo qui sotto e incollalo nella chat."
+            echo '```'
+            if [ -f build.log ]; then
+              grep -E "error:" build.log | sort -u | head -n 100 || echo "Nessuna riga 'error:': scarica 'log-compilazione' dalla sezione Artifacts."
+            else
+              echo "Il log non esiste: guarda il passaggio fallito nella run."
+            fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Salva il log completo
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: log-compilazione
+          path: build.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  test:
+    name: Test automatici
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - name: Scarica il codice
+        uses: actions/checkout@v4
+
+      - name: Scegli un simulatore iPhone
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          for runtime in sorted((k for k in devices if ".iOS-" in k), reverse=True):
+              phones = [d for d in devices[runtime] if d.get("isAvailable", True) and d["name"].startswith("iPhone")]
+              if phones:
+                  preferred = [d for d in phones if "Pro Max" in d["name"]] or phones
+                  print(preferred[-1]["udid"])
+                  break
+          ')
+          if [ -z "$UDID" ]; then echo "Nessun simulatore iPhone disponibile"; exit 1; fi
+          xcrun simctl list devices | grep "$UDID"
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: Esegui i test
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project Pocket.xcodeproj \
+            -scheme Pocket \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee test.log
+
+      - name: Riepilogo dei test
+        if: always()
+        run: |
+          {
+            echo "## Test automatici"
+            echo '```'
+            if [ -f test.log ]; then
+              grep -E "error:|failed|passed after|Test run with|✘|recorded an issue" test.log | sort -u | head -n 120 || echo "Nessun dettaglio trovato: scarica 'log-test' dalla sezione Artifacts."
+            else
+              echo "Il log dei test non esiste: guarda il passaggio fallito nella run."
+            fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Salva il log dei test
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: log-test
+          path: test.log
+          if-no-files-found: ignore
+          retention-days: 7
