@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Identificatore del contenitore iCloud (es. iCloud.com.tuonome.pocket).
+	     Lascialo vuoto se usi la firma gratuita: vedi GUIDA.md, sezione iCloud. -->
+	<key>PocketCloudKitContainer</key>
+	<string></string>
+	<!-- Permette a iCloud di avvisare l'app quando arrivano dati da altri dispositivi. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+</dict>
+</plist>
