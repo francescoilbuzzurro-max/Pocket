@@ -38,8 +38,13 @@ struct MoneyTests {
 
     @Test("Formattazione in euro")
     func formatting() {
-        #expect(Money.format(1_300_00).contains("1.300,00"))
-        #expect(Money.format(1_300_00).contains("€"))
+        #expect(Money.format(1_300_00) == "1.300,00\u{00A0}€")
+        #expect(Money.format(13_000_00) == "13.000,00\u{00A0}€")
+        #expect(Money.format(1_234_567_89) == "1.234.567,89\u{00A0}€")
+        #expect(Money.format(12_05) == "12,05\u{00A0}€")
+        #expect(Money.format(0) == "0,00\u{00A0}€")
+        #expect(Money.format(1_299_50, fractionDigits: 0) == "1.300\u{00A0}€")
+        #expect(Money.format(-1_300_00) == "−1.300,00\u{00A0}€")
         #expect(Money.format(-12_50).hasPrefix("−"))
         #expect(Money.format(12_50, signed: true).hasPrefix("+"))
         #expect(!Money.format(0, signed: true).hasPrefix("+"))
