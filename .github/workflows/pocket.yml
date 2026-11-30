@@ -1,8 +1,12 @@
 # Compila Pocket su un Mac nel cloud di GitHub (gratis per i repository pubblici).
-# A ogni invio di modifiche produce:
-#   - "Pocket-ipa": il file Pocket.ipa (NON firmato) da installare con Sideloadly;
-#   - il risultato dei test automatici eseguiti su un simulatore iPhone.
+# A ogni invio di modifiche:
+#   1. compila l'app e crea "Pocket-ipa": il file Pocket.ipa (NON firmato) da installare con Sideloadly;
+#   2. esegue i test automatici su un simulatore iPhone.
 # Se qualcosa va storto, il riepilogo della run mostra gli errori da copiare.
+#
+# Usa un solo Mac per volta (compilazione e test uno dopo l'altro), così aspetta meno in coda.
+# Usa i Mac Intel perché quelli Apple silicon di GitHub sono spesso occupati.
+# Se un giorno anche questi restano in coda, sostituisci "macos-26-intel" con "macos-26".
 
 name: Pocket - compila e testa
 
@@ -15,10 +19,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: Compila Pocket.ipa
-    runs-on: macos-26
-    timeout-minutes: 40
+  pocket:
+    name: Compila e testa Pocket
+    runs-on: macos-26-intel
+    timeout-minutes: 90
     steps:
       - name: Scarica il codice
         uses: actions/checkout@v4
@@ -27,6 +31,7 @@ jobs:
         run: xcodebuild -version
 
       - name: Compila per iPhone
+        id: build
         run: |
           set -o pipefail
           xcodebuild \
@@ -58,37 +63,20 @@ jobs:
           path: Pocket.ipa
           retention-days: 30
 
-      - name: Riepilogo degli errori
-        if: failure()
+      - name: Riepilogo degli errori di compilazione
+        if: failure() && steps.build.outcome == 'failure'
         run: |
           {
             echo "## Errori di compilazione"
             echo "Copia il testo qui sotto e incollalo nella chat."
             echo '```'
             if [ -f build.log ]; then
-              grep -E "error:" build.log | sort -u | head -n 100 || echo "Nessuna riga 'error:': scarica 'log-compilazione' dalla sezione Artifacts."
+              grep -E "error:" build.log | sort -u | head -n 100 || echo "Nessuna riga 'error:': scarica 'log' dalla sezione Artifacts."
             else
               echo "Il log non esiste: guarda il passaggio fallito nella run."
             fi
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Salva il log completo
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: log-compilazione
-          path: build.log
-          if-no-files-found: ignore
-          retention-days: 7
-
-  test:
-    name: Test automatici
-    runs-on: macos-26
-    timeout-minutes: 40
-    steps:
-      - name: Scarica il codice
-        uses: actions/checkout@v4
 
       - name: Scegli un simulatore iPhone
         id: sim
@@ -108,6 +96,7 @@ jobs:
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
 
       - name: Esegui i test
+        id: tests
         run: |
           set -o pipefail
           xcodebuild test \
@@ -119,24 +108,26 @@ jobs:
             2>&1 | tee test.log
 
       - name: Riepilogo dei test
-        if: always()
+        if: always() && (steps.tests.outcome == 'success' || steps.tests.outcome == 'failure')
         run: |
           {
             echo "## Test automatici"
             echo '```'
             if [ -f test.log ]; then
-              grep -E "error:|failed|passed after|Test run with|✘|recorded an issue" test.log | sort -u | head -n 120 || echo "Nessun dettaglio trovato: scarica 'log-test' dalla sezione Artifacts."
+              grep -E "error:|failed|passed after|Test run with|✘|recorded an issue" test.log | sort -u | head -n 120 || echo "Nessun dettaglio trovato: scarica 'log' dalla sezione Artifacts."
             else
-              echo "Il log dei test non esiste: guarda il passaggio fallito nella run."
+              echo "Il log dei test non esiste."
             fi
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Salva il log dei test
+      - name: Salva i log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: log-test
-          path: test.log
+          name: log
+          path: |
+            build.log
+            test.log
           if-no-files-found: ignore
           retention-days: 7
