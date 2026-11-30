@@ -19,13 +19,32 @@ enum Money {
     }
 
     /// "1.300,00 €", "−12,50 €"; con `signed` anche "+12,50 €".
+    ///
+    /// Il testo è costruito a mano invece che con il formattatore di sistema: dalle
+    /// versioni recenti di iOS l'italiano non mette il punto nei numeri a quattro cifre
+    /// ("1300,00 €" ma "13.000,00 €"), e in un'app di finanze gli importi devono avere
+    /// sempre lo stesso aspetto. `fractionDigits` vale 2 (centesimi) oppure 0 (euro interi).
     static func format(_ cents: Int, signed: Bool = false, fractionDigits: Int = 2) -> String {
-        let style = Decimal.FormatStyle.Currency(code: currencyCode, locale: .pocket)
-            .precision(.fractionLength(fractionDigits))
-        let magnitude = (Decimal(abs(cents)) / Decimal(100)).formatted(style)
+        let magnitude = groupedAmount(abs(cents), showCents: fractionDigits > 0) + "\u{00A0}€"
         if cents < 0 { return "−" + magnitude }
         if signed && cents > 0 { return "+" + magnitude }
         return magnitude
+    }
+
+    /// 130000 → "1.300,00"; senza centesimi arrotonda all'euro: 129950 → "1.300".
+    private static func groupedAmount(_ cents: Int, showCents: Bool) -> String {
+        var units = cents / 100
+        let fraction = cents % 100
+        if !showCents && fraction >= 50 { units += 1 }
+
+        let digits = String(units)
+        var grouped = ""
+        for (index, digit) in digits.enumerated() {
+            if index > 0 && (digits.count - index) % 3 == 0 { grouped.append(".") }
+            grouped.append(digit)
+        }
+        guard showCents else { return grouped }
+        return grouped + "," + (fraction < 10 ? "0" : "") + String(fraction)
     }
 
     /// Importo senza simbolo, adatto ai file CSV: "1234,56" / "-12,50".
