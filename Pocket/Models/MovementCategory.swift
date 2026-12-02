@@ -1,6 +1,30 @@
 import Foundation
 import SwiftData
 
+/// Gruppo di una categoria di uscita per la regola 50/30/20.
+enum SpendingGroup: String, Codable, CaseIterable, Identifiable, Sendable {
+    /// Bisogni: spese necessarie (casa, cibo, trasporti, salute…). Obiettivo ≤ 50%.
+    case need
+    /// Desideri: spese non indispensabili (svago, shopping, viaggi…). Obiettivo ≤ 30%.
+    case want
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .need: "Bisogni"
+        case .want: "Desideri"
+        }
+    }
+
+    var example: String {
+        switch self {
+        case .need: "Spese necessarie: casa, cibo, trasporti, salute"
+        case .want: "Spese non indispensabili: svago, shopping, viaggi"
+        }
+    }
+}
+
 /// Categoria di entrata o di uscita.
 ///
 /// Le categorie predefinite hanno identificatori fissi (vedi `DefaultCategories`):
@@ -19,6 +43,8 @@ final class MovementCategory {
     var isFallback: Bool = false
     var sortOrder: Int = 0
     var createdAt: Date = Date()
+    /// Gruppo per la regola 50/30/20 (1.1). Vuoto = scelta automatica.
+    var spendingGroupRaw: String = ""
 
     init(
         id: UUID = UUID(),
@@ -45,6 +71,12 @@ final class MovementCategory {
     var kind: CategoryKind {
         get { CategoryKind(rawValue: kindRaw) ?? .expense }
         set { kindRaw = newValue.rawValue }
+    }
+
+    /// Gruppo 50/30/20: quello scelto dall'utente oppure quello predefinito.
+    var spendingGroup: SpendingGroup {
+        get { SpendingGroup(rawValue: spendingGroupRaw) ?? DefaultCategories.defaultSpendingGroup(for: id) }
+        set { spendingGroupRaw = newValue.rawValue }
     }
 }
 

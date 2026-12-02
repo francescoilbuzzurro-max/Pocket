@@ -26,7 +26,9 @@ struct HomeDashboard: View {
 
     @Environment(AppState.self) private var appState
     @Environment(HomeLayoutStore.self) private var layout
+    @Environment(InflationStore.self) private var inflation
     @Query private var movements: [Movement]
+    @Query private var rules: [RecurringRule]
     @Query private var budgets: [Budget]
     @Query private var transferLegs: [Movement]
     @Query(sort: MovementCategory.standardSort) private var categories: [MovementCategory]
@@ -56,7 +58,10 @@ struct HomeDashboard: View {
             budgets: budgets,
             categories: lookup,
             month: appState.selectedMonth,
-            preferences: layout.preferences
+            preferences: layout.preferences,
+            accounts: accounts,
+            rules: rules,
+            priceIndex: inflation.index
         )
         let movementContext = MovementContext(categories: categories, accounts: accounts, transferLegs: transferLegs)
 
@@ -103,6 +108,9 @@ struct HomeDashboard: View {
             .animation(.snappy, value: layout.visibleKinds)
         }
         .background(Theme.background)
+        .task {
+            await inflation.refreshIfNeeded()
+        }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
@@ -140,13 +148,18 @@ struct HomeDashboard: View {
     private func widget(_ kind: HomeWidgetKind, data: HomeData, lookup: CategoryLookup, movementContext: MovementContext) -> some View {
         switch kind {
         case .balance:
-            BalanceWidget(
-                accountName: account.name,
-                iconName: account.iconName,
-                colorHex: account.colorHex,
-                data: data,
-                showsSparkline: layout.preferences.showsBalanceSparkline
-            )
+            VStack(spacing: Theme.Spacing.l) {
+                BalanceWidget(
+                    accountName: account.name,
+                    iconName: account.iconName,
+                    colorHex: account.colorHex,
+                    data: data,
+                    showsSparkline: layout.preferences.showsBalanceSparkline
+                )
+                if account.kind != .standard {
+                    AccountExtrasCard(account: account, movements: movements, accounts: accounts, balanceCents: data.currentBalanceCents)
+                }
+            }
         case .monthFlow:
             MonthFlowWidget(summary: data.summary, month: data.month)
         case .categories:
@@ -170,6 +183,17 @@ struct HomeDashboard: View {
             DailySpendingWidget(days: data.daily, averageCents: data.averageDailyCents, month: data.month)
         case .comparison:
             MonthComparisonWidget(current: data.summary, previous: data.previousSummary, month: data.month)
+        case .forecast:
+            // Per un prestito la previsione è già nella scheda del prestito (prossima rata).
+            if account.kind != .loan {
+                ForecastWidget(forecast: data.forecast, isOtherMonthSelected: !data.isCurrentMonth)
+            }
+        case .spendingRule:
+            if account.kind != .loan {
+                SpendingRuleWidget(summary: data.spendingRule, month: data.month)
+            }
+        case .realValue:
+            RealValueWidget(data: data.realValue, month: data.month, tint: Color(hex: account.colorHex))
         }
     }
 }

@@ -8,11 +8,25 @@ protocol MovementRecord {
     var kind: MovementKind { get }
     var date: Date { get }
     var categoryID: UUID? { get }
+    /// Origine automatica ("" = inserito a mano).
+    var autoSourceRaw: String { get }
+    /// Regola ricorrente che ha generato il movimento.
+    var recurringRuleID: UUID? { get }
 }
 
 extension MovementRecord {
     /// Importo con segno: positivo se aumenta il saldo, negativo se lo diminuisce.
     var signedAmountCents: Int { amountCents * kind.sign }
+
+    var autoSourceRaw: String { "" }
+    var recurringRuleID: UUID? { nil }
+
+    /// Spesa "variabile": inserita a mano e non legata a una regola ricorrente.
+    var isVariableExpense: Bool {
+        kind == .expense && autoSourceRaw.isEmpty && recurringRuleID == nil
+    }
+
+    var isDepositInterest: Bool { autoSourceRaw == AutoSource.depositInterest.rawValue }
 }
 
 /// Riepilogo di un periodo. I trasferimenti sono tenuti separati

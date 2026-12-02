@@ -33,3 +33,19 @@ Il workflow `.github/workflows/pocket.yml` compila l'app e i test sui Mac di Git
 - Backup JSON (esportazione e importazione) ed esportazione CSV
 - Modalità dimostrativa con archivio separato
 - Tema chiaro, scuro o di sistema
+
+### Novità della versione 1.1
+
+- **Movimenti ricorrenti**: entrate, uscite e trasferimenti mensili (affitto, abbonamenti,
+  stipendio, accantonamenti) registrati da soli nel giorno indicato, senza conferma.
+  Si creano da Conti › Movimenti ricorrenti oppure con «Ripeti ogni mese» nella registrazione.
+- **Previsione di fine mese** (widget): saldo di oggi + scadenze note − spese variabili medie.
+- **Regola 50/30/20** (widget): bisogni ≤ 50%, desideri ≤ 30%, risparmio ≥ 20% delle entrate;
+  ogni categoria di uscita si può segnare come bisogno o desiderio.
+- **Valore reale** (widget e statistiche): saldo corretto per l'inflazione con l'indice HICP
+  Italia (BCE/Eurostat), aggiornato da solo.
+- **Conto deposito**: tasso annuo, interesse semplice o composto, accredito mensile, trimestrale,
+  semestrale o annuale, ritenuta del 26%; interessi calcolati sulla giacenza media e accreditati da soli.
+- **Prestito**: rata alla francese, piano di ammortamento, rate registrate da sole
+  (quota capitale come trasferimento, quota interessi come uscita).
+- Nuova icona.

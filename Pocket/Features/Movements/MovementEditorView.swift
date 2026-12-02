@@ -38,6 +38,7 @@ struct MovementEditorView: View {
     @State private var showsNewCategory = false
     @State private var confirmsDeletion = false
     @State private var saveCount = 0
+    @State private var repeatsMonthly = false
     @FocusState private var focus: Field?
 
     private var editingMovement: Movement? {
@@ -87,6 +88,16 @@ struct MovementEditorView: View {
                     transferSections
                 } else {
                     movementSections
+                }
+
+                if editingMovement == nil {
+                    repeatSection
+                } else if editingMovement?.recurringRuleID != nil {
+                    Section {
+                        Label("Fa parte di un movimento ricorrente: le modifiche valgono solo per questo mese. Per cambiare i prossimi mesi vai in Conti › Movimenti ricorrenti.", systemImage: "arrow.triangle.2.circlepath")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                 }
 
                 if editingMovement != nil {
@@ -293,6 +304,21 @@ struct MovementEditorView: View {
         }
     }
 
+    private var repeatSection: some View {
+        let day = Calendar.pocket.component(.day, from: date)
+        return Section {
+            Toggle(isOn: $repeatsMonthly.animation(.snappy)) {
+                Label("Ripeti ogni mese", systemImage: "arrow.triangle.2.circlepath")
+            }
+        } footer: {
+            if repeatsMonthly {
+                Text("Dal prossimo mese Pocket lo registra da solo il giorno \(day)\(day > 28 ? " (nei mesi più corti l'ultimo giorno)" : ""). Lo trovi in Conti › Movimenti ricorrenti.")
+            } else {
+                Text("Per spese e entrate fisse: affitto, abbonamenti, stipendio, accantonamenti.")
+            }
+        }
+    }
+
     // MARK: Azioni
 
     private func loadIfNeeded() {
@@ -345,7 +371,14 @@ struct MovementEditorView: View {
                         try MovementService.updateTransfer(groupID: groupID, with: draft, in: context)
                     }
                 } else {
-                    try MovementService.createTransfer(draft, in: context)
+                    let legs = try MovementService.createTransfer(draft, in: context)
+                    if repeatsMonthly {
+                        try RecurringRuleService.createRepeating(
+                            RecurringRuleDraft(kind: .transfer, amountCents: cents, accountID: accountID, toAccountID: toAccountID, categoryID: nil, title: title, notes: notes, firstDate: date),
+                            linking: [legs.outgoing, legs.incoming],
+                            in: context
+                        )
+                    }
                 }
             case .expense, .income:
                 let draft = MovementDraft(
@@ -360,7 +393,14 @@ struct MovementEditorView: View {
                 if let movement = editingMovement {
                     try MovementService.update(movement, with: draft, in: context)
                 } else {
-                    try MovementService.create(draft, in: context)
+                    let created = try MovementService.create(draft, in: context)
+                    if repeatsMonthly {
+                        try RecurringRuleService.createRepeating(
+                            RecurringRuleDraft(kind: type == .income ? .income : .expense, amountCents: cents, accountID: accountID, toAccountID: nil, categoryID: categoryID, title: title, notes: notes, firstDate: date),
+                            linking: [created],
+                            in: context
+                        )
+                    }
                 }
             }
             saveCount += 1

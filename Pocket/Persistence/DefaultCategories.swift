@@ -29,12 +29,16 @@ enum DefaultCategories {
     static let education = id("E009")
     static let subscriptions = id("E010")
     static let otherExpense = id("E011")
+    /// Interessi pagati sui prestiti (1.1).
+    static let interestExpense = id("E012")
     // Entrate
     static let salary = id("A001")
     static let gifts = id("A002")
     static let refunds = id("A003")
     static let sales = id("A004")
     static let otherIncome = id("A005")
+    /// Interessi dei conti deposito (1.1).
+    static let interestIncome = id("A006")
 
     static let all: [DefaultCategoryDefinition] = [
         .init(id: food, name: "Cibo e bevande", iconName: "fork.knife", colorHex: "#F59E0B", kind: .expense, isFallback: false, sortOrder: 0),
@@ -47,14 +51,24 @@ enum DefaultCategories {
         .init(id: technology, name: "Tecnologia", iconName: "laptopcomputer", colorHex: "#6366F1", kind: .expense, isFallback: false, sortOrder: 7),
         .init(id: education, name: "Istruzione", iconName: "graduationcap.fill", colorHex: "#84CC16", kind: .expense, isFallback: false, sortOrder: 8),
         .init(id: subscriptions, name: "Abbonamenti", iconName: "arrow.triangle.2.circlepath", colorHex: "#D946EF", kind: .expense, isFallback: false, sortOrder: 9),
+        .init(id: interestExpense, name: "Interessi passivi", iconName: "percent", colorHex: "#B91C1C", kind: .expense, isFallback: false, sortOrder: 10),
         .init(id: otherExpense, name: "Altro", iconName: "ellipsis.circle.fill", colorHex: "#94A3B8", kind: .expense, isFallback: true, sortOrder: 100),
 
         .init(id: salary, name: "Stipendio", iconName: "briefcase.fill", colorHex: "#22C55E", kind: .income, isFallback: false, sortOrder: 0),
         .init(id: gifts, name: "Regali", iconName: "gift.fill", colorHex: "#F472B6", kind: .income, isFallback: false, sortOrder: 1),
         .init(id: refunds, name: "Rimborsi", iconName: "arrow.uturn.backward.circle.fill", colorHex: "#38BDF8", kind: .income, isFallback: false, sortOrder: 2),
         .init(id: sales, name: "Vendite", iconName: "tag.fill", colorHex: "#EAB308", kind: .income, isFallback: false, sortOrder: 3),
+        .init(id: interestIncome, name: "Interessi", iconName: "percent", colorHex: "#10B981", kind: .income, isFallback: false, sortOrder: 4),
         .init(id: otherIncome, name: "Altre entrate", iconName: "plus.circle.fill", colorHex: "#94A3B8", kind: .income, isFallback: true, sortOrder: 100),
     ]
+
+    /// Categorie predefinite considerate "bisogni" nella regola 50/30/20.
+    /// Tutte le altre (e quelle nuove) partono come "desideri" e si possono cambiare.
+    static let needs: Set<UUID> = [food, transport, health, home, education, interestExpense]
+
+    static func defaultSpendingGroup(for categoryID: UUID) -> SpendingGroup {
+        needs.contains(categoryID) ? .need : .want
+    }
 
     /// Categoria che riceve i movimenti di una categoria eliminata.
     static func fallbackID(for kind: CategoryKind) -> UUID {

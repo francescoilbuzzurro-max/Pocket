@@ -13,6 +13,7 @@ enum DataMaintenance {
         do {
             try ensureDefaultCategories(in: context)
             try removeDuplicateCategories(in: context)
+            try removeDuplicateAutomaticMovements(in: context)
         } catch {
             logger.error("Manutenzione dell'archivio non riuscita: \(error.localizedDescription)")
         }
@@ -52,10 +53,32 @@ enum DataMaintenance {
         return removed
     }
 
+    /// I movimenti automatici hanno identificatori deterministici: se due dispositivi
+    /// registrano la stessa scadenza prima di sincronizzarsi, il doppione viene eliminato.
+    @discardableResult
+    static func removeDuplicateAutomaticMovements(in context: ModelContext) throws -> Int {
+        let automatic = try context.fetch(FetchDescriptor<Movement>(predicate: #Predicate<Movement> { $0.autoSourceRaw != "" }))
+        let groups = Dictionary(grouping: automatic) { (movement: Movement) -> UUID in movement.id }
+        var removed = 0
+        for (_, group) in groups where group.count > 1 {
+            let ordered = group.sorted { $0.createdAt < $1.createdAt }
+            for duplicate in ordered.dropFirst() {
+                context.delete(duplicate)
+                removed += 1
+            }
+        }
+        if removed > 0 {
+            try context.save()
+            logger.info("Rimossi \(removed) movimenti automatici doppi")
+        }
+        return removed
+    }
+
     /// Cancella tutto il contenuto dell'archivio. Usato SOLO per l'archivio dimostrativo.
     static func deleteAllData(in context: ModelContext) throws {
         try context.delete(model: Movement.self)
         try context.delete(model: Budget.self)
+        try context.delete(model: RecurringRule.self)
         try context.delete(model: Account.self)
         try context.delete(model: MovementCategory.self)
         try context.save()

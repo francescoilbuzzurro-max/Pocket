@@ -7,6 +7,7 @@ struct PocketApp: App {
     @State private var appState: AppState
     @State private var layout: HomeLayoutStore
     @State private var sync: CloudSyncMonitor
+    @State private var inflation: InflationStore
 
     init() {
         let store = DataStoreController()
@@ -17,6 +18,7 @@ struct PocketApp: App {
         _appState = State(initialValue: AppState(mode: store.mode))
         _layout = State(initialValue: HomeLayoutStore())
         _sync = State(initialValue: sync)
+        _inflation = State(initialValue: InflationStore(allowsNetwork: store.runtime == .standard))
     }
 
     var body: some Scene {
@@ -26,6 +28,7 @@ struct PocketApp: App {
                 .environment(appState)
                 .environment(layout)
                 .environment(sync)
+                .environment(inflation)
         }
     }
 }

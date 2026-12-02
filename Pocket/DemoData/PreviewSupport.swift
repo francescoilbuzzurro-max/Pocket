@@ -18,6 +18,7 @@ enum PreviewSupport {
         return layout
     }()
     static let sync = CloudSyncMonitor()
+    static let inflation = InflationStore(defaults: nil, allowsNetwork: false)
 
     static var context: ModelContext { store.container.mainContext }
 
@@ -46,6 +47,7 @@ extension View {
             .environment(PreviewSupport.appState)
             .environment(PreviewSupport.layout)
             .environment(PreviewSupport.sync)
+            .environment(PreviewSupport.inflation)
             .environment(\.locale, .pocket)
             .tint(Theme.accent)
     }

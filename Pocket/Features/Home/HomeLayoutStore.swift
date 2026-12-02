@@ -10,6 +10,9 @@ enum HomeWidgetKind: String, Codable, CaseIterable, Identifiable {
     case recent
     case dailySpending
     case comparison
+    case forecast
+    case spendingRule
+    case realValue
 
     var id: String { rawValue }
 
@@ -22,6 +25,9 @@ enum HomeWidgetKind: String, Codable, CaseIterable, Identifiable {
         case .recent: "Ultimi movimenti"
         case .dailySpending: "Spese giornaliere"
         case .comparison: "Confronto con il mese scorso"
+        case .forecast: "Previsione di fine mese"
+        case .spendingRule: "Regola 50/30/20"
+        case .realValue: "Valore reale (inflazione)"
         }
     }
 
@@ -34,6 +40,9 @@ enum HomeWidgetKind: String, Codable, CaseIterable, Identifiable {
         case .recent: "Gli ultimi movimenti registrati"
         case .dailySpending: "Andamento giorno per giorno e media"
         case .comparison: "Uscite ed entrate rispetto al mese prima"
+        case .forecast: "Saldo stimato a fine mese con spese fisse e abitudini"
+        case .spendingRule: "Bisogni, desideri e risparmio rispetto alle entrate"
+        case .realValue: "Quanto valgono davvero i tuoi soldi con l'inflazione"
         }
     }
 
@@ -46,12 +55,15 @@ enum HomeWidgetKind: String, Codable, CaseIterable, Identifiable {
         case .recent: "list.bullet"
         case .dailySpending: "chart.bar.fill"
         case .comparison: "arrow.left.and.right.circle.fill"
+        case .forecast: "wand.and.stars"
+        case .spendingRule: "chart.bar.doc.horizontal.fill"
+        case .realValue: "cart.fill"
         }
     }
 
     var isVisibleByDefault: Bool {
         switch self {
-        case .balance, .monthFlow, .categories, .budgets, .recent: true
+        case .balance, .forecast, .monthFlow, .categories, .budgets, .recent, .spendingRule, .realValue: true
         case .dailySpending, .comparison: false
         }
     }
@@ -132,14 +144,29 @@ final class HomeLayoutStore {
         if let data = try? encoder.encode(preferences) { defaults?.set(data, forKey: Self.preferencesKey) }
     }
 
-    /// Mantiene l'ordine salvato e aggiunge in fondo gli eventuali widget nuovi.
+    /// Ordine predefinito (la previsione subito sotto il saldo).
+    static let defaultOrder: [HomeWidgetKind] = [
+        .balance, .forecast, .monthFlow, .categories, .budgets, .spendingRule, .realValue, .recent, .dailySpending, .comparison,
+    ]
+
+    /// Mantiene l'ordine salvato e inserisce gli eventuali widget nuovi nella posizione
+    /// predefinita (es. la previsione subito dopo il saldo).
     private static func merged(_ stored: [HomeWidgetConfig]) -> [HomeWidgetConfig] {
         var result: [HomeWidgetConfig] = []
         for config in stored where !result.contains(where: { $0.kind == config.kind }) {
             result.append(config)
         }
-        for kind in HomeWidgetKind.allCases where !result.contains(where: { $0.kind == kind }) {
-            result.append(HomeWidgetConfig(kind: kind, isVisible: kind.isVisibleByDefault))
+        let order = defaultOrder + HomeWidgetKind.allCases.filter { !defaultOrder.contains($0) }
+        for (position, kind) in order.enumerated() where !result.contains(where: { $0.kind == kind }) {
+            let config = HomeWidgetConfig(kind: kind, isVisible: kind.isVisibleByDefault)
+            // Dopo il widget che lo precede nell'ordine predefinito, se presente.
+            let predecessors = order[..<position]
+            if let anchor = predecessors.last(where: { previous in result.contains { $0.kind == previous } }),
+               let anchorIndex = result.firstIndex(where: { $0.kind == anchor }) {
+                result.insert(config, at: anchorIndex + 1)
+            } else {
+                result.insert(config, at: 0)
+            }
         }
         return result
     }

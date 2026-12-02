@@ -12,6 +12,10 @@ enum PocketError: LocalizedError, Equatable {
     case notFound
     case invalidBackup
     case unsupportedBackupVersion(Int)
+    case invalidPeriod
+    case invalidRate
+    case invalidLoan
+    case missingPaymentAccount
 
     var errorDescription: String? {
         switch self {
@@ -25,6 +29,10 @@ enum PocketError: LocalizedError, Equatable {
         case .notFound: "L'elemento non esiste più."
         case .invalidBackup: "Il file selezionato non è un backup di Pocket valido."
         case .unsupportedBackupVersion(let version): "Questo backup (versione \(version)) è stato creato da una versione più recente di Pocket."
+        case .invalidPeriod: "L'ultimo mese non può essere precedente al primo."
+        case .invalidRate: "Inserisci un tasso valido (da 0 a 100%)."
+        case .invalidLoan: "Inserisci importo, tasso e durata del prestito."
+        case .missingPaymentAccount: "Scegli il conto da cui pagare le rate (diverso dal prestito)."
         }
     }
 }

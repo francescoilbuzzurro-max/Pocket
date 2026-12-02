@@ -78,6 +78,15 @@ struct MovementDetailView: View {
             }
 
             Section {
+                if let label = movement.autoSource.label {
+                    Label(label, systemImage: "gearshape.2.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                } else if movement.recurringRuleID != nil {
+                    Label("Movimento ricorrente", systemImage: "arrow.triangle.2.circlepath")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
                 LabeledContent("Registrato", value: movement.createdAt.pocketDateTime)
                 if movement.updatedAt.timeIntervalSince(movement.createdAt) > 1 {
                     LabeledContent("Ultima modifica", value: movement.updatedAt.pocketDateTime)

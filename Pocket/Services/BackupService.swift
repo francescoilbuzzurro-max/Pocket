@@ -12,6 +12,21 @@ struct AccountDTO: Codable, Equatable, Sendable {
     var details: String
     var sortOrder: Int
     var createdAt: Date
+    // Versione 1.1 (campi facoltativi: i backup precedenti restano compatibili).
+    var kind: String?
+    var depositRateBasisPoints: Int?
+    var depositIsCompound: Bool?
+    var depositFrequencyMonths: Int?
+    var depositAppliesTax: Bool?
+    var depositStartDate: Date?
+    var depositCreditedThrough: Int?
+    var loanPrincipalCents: Int?
+    var loanRateBasisPoints: Int?
+    var loanMonths: Int?
+    var loanStartDate: Date?
+    var loanPaymentDay: Int?
+    var loanPaymentAccountID: UUID?
+    var loanInstallmentsDone: Int?
 }
 
 struct CategoryDTO: Codable, Equatable, Sendable {
@@ -24,6 +39,7 @@ struct CategoryDTO: Codable, Equatable, Sendable {
     var isFallback: Bool
     var sortOrder: Int
     var createdAt: Date
+    var spendingGroup: String?
 }
 
 struct MovementDTO: Codable, Equatable, Sendable {
@@ -38,6 +54,8 @@ struct MovementDTO: Codable, Equatable, Sendable {
     var transferGroupID: UUID?
     var createdAt: Date
     var updatedAt: Date
+    var recurringRuleID: UUID?
+    var autoSource: String?
 }
 
 struct BudgetDTO: Codable, Equatable, Sendable {
@@ -48,6 +66,23 @@ struct BudgetDTO: Codable, Equatable, Sendable {
     var startMonth: Int
     var endMonth: Int?
     var repeatsMonthly: Bool
+    var createdAt: Date
+}
+
+struct RecurringRuleDTO: Codable, Equatable, Sendable {
+    var id: UUID
+    var kind: String
+    var accountID: UUID?
+    var toAccountID: UUID?
+    var categoryID: UUID?
+    var amountCents: Int
+    var title: String
+    var notes: String
+    var dayOfMonth: Int
+    var startMonth: Int
+    var endMonth: Int?
+    var lastGeneratedMonth: Int
+    var isActive: Bool
     var createdAt: Date
 }
 
@@ -63,13 +98,16 @@ struct PocketBackup: Codable, Equatable, Sendable {
     var categories: [CategoryDTO]
     var movements: [MovementDTO]
     var budgets: [BudgetDTO]
+    /// Movimenti ricorrenti (1.1). Assente nei backup precedenti.
+    var recurringRules: [RecurringRuleDTO]?
 
     init(
         exportedAt: Date = Date(),
         accounts: [AccountDTO],
         categories: [CategoryDTO],
         movements: [MovementDTO],
-        budgets: [BudgetDTO]
+        budgets: [BudgetDTO],
+        recurringRules: [RecurringRuleDTO] = []
     ) {
         self.format = Self.formatIdentifier
         self.version = Self.currentVersion
@@ -78,6 +116,7 @@ struct PocketBackup: Codable, Equatable, Sendable {
         self.categories = categories
         self.movements = movements
         self.budgets = budgets
+        self.recurringRules = recurringRules.isEmpty ? nil : recurringRules
     }
 }
 
@@ -90,7 +129,29 @@ struct ImportSummary: Equatable, Sendable {
 
 extension Account {
     var dto: AccountDTO {
-        AccountDTO(id: id, name: name, iconName: iconName, colorHex: colorHex, initialBalanceCents: initialBalanceCents, details: details, sortOrder: sortOrder, createdAt: createdAt)
+        var dto = AccountDTO(id: id, name: name, iconName: iconName, colorHex: colorHex, initialBalanceCents: initialBalanceCents, details: details, sortOrder: sortOrder, createdAt: createdAt)
+        switch kind {
+        case .standard:
+            break
+        case .deposit:
+            dto.kind = kindRaw
+            dto.depositRateBasisPoints = depositRateBasisPoints
+            dto.depositIsCompound = depositIsCompound
+            dto.depositFrequencyMonths = depositFrequencyMonths
+            dto.depositAppliesTax = depositAppliesTax
+            dto.depositStartDate = depositStartDate
+            dto.depositCreditedThrough = depositCreditedThroughRaw
+        case .loan:
+            dto.kind = kindRaw
+            dto.loanPrincipalCents = loanPrincipalCents
+            dto.loanRateBasisPoints = loanRateBasisPoints
+            dto.loanMonths = loanMonths
+            dto.loanStartDate = loanStartDate
+            dto.loanPaymentDay = loanPaymentDay
+            dto.loanPaymentAccountID = loanPaymentAccountID
+            dto.loanInstallmentsDone = loanInstallmentsDone
+        }
+        return dto
     }
 
     func apply(_ dto: AccountDTO) {
@@ -101,12 +162,26 @@ extension Account {
         details = dto.details
         sortOrder = dto.sortOrder
         createdAt = dto.createdAt
+        if let value = dto.kind { kindRaw = value }
+        if let value = dto.depositRateBasisPoints { depositRateBasisPoints = value }
+        if let value = dto.depositIsCompound { depositIsCompound = value }
+        if let value = dto.depositFrequencyMonths { depositFrequencyMonths = value }
+        if let value = dto.depositAppliesTax { depositAppliesTax = value }
+        if let value = dto.depositStartDate { depositStartDate = value }
+        if let value = dto.depositCreditedThrough { depositCreditedThroughRaw = value }
+        if let value = dto.loanPrincipalCents { loanPrincipalCents = value }
+        if let value = dto.loanRateBasisPoints { loanRateBasisPoints = value }
+        if let value = dto.loanMonths { loanMonths = value }
+        if let value = dto.loanStartDate { loanStartDate = value }
+        if let value = dto.loanPaymentDay { loanPaymentDay = value }
+        if let value = dto.loanPaymentAccountID { loanPaymentAccountID = value }
+        if let value = dto.loanInstallmentsDone { loanInstallmentsDone = value }
     }
 }
 
 extension MovementCategory {
     var dto: CategoryDTO {
-        CategoryDTO(id: id, name: name, iconName: iconName, colorHex: colorHex, kind: kindRaw, isDefault: isDefault, isFallback: isFallback, sortOrder: sortOrder, createdAt: createdAt)
+        CategoryDTO(id: id, name: name, iconName: iconName, colorHex: colorHex, kind: kindRaw, isDefault: isDefault, isFallback: isFallback, sortOrder: sortOrder, createdAt: createdAt, spendingGroup: spendingGroupRaw.isEmpty ? nil : spendingGroupRaw)
     }
 
     func apply(_ dto: CategoryDTO) {
@@ -117,12 +192,13 @@ extension MovementCategory {
         isDefault = dto.isDefault
         isFallback = dto.isFallback
         sortOrder = dto.sortOrder
+        if let value = dto.spendingGroup { spendingGroupRaw = value }
     }
 }
 
 extension Movement {
     var dto: MovementDTO {
-        MovementDTO(id: id, accountID: accountID, categoryID: categoryID, kind: kindRaw, amountCents: amountCents, date: date, title: title, notes: notes, transferGroupID: transferGroupID, createdAt: createdAt, updatedAt: updatedAt)
+        MovementDTO(id: id, accountID: accountID, categoryID: categoryID, kind: kindRaw, amountCents: amountCents, date: date, title: title, notes: notes, transferGroupID: transferGroupID, createdAt: createdAt, updatedAt: updatedAt, recurringRuleID: recurringRuleID, autoSource: autoSourceRaw.isEmpty ? nil : autoSourceRaw)
     }
 
     func apply(_ dto: MovementDTO) {
@@ -136,6 +212,8 @@ extension Movement {
         transferGroupID = dto.transferGroupID
         createdAt = dto.createdAt
         updatedAt = dto.updatedAt
+        recurringRuleID = dto.recurringRuleID
+        autoSourceRaw = dto.autoSource ?? ""
     }
 }
 
@@ -155,6 +233,29 @@ extension Budget {
     }
 }
 
+extension RecurringRule {
+    var dto: RecurringRuleDTO {
+        RecurringRuleDTO(id: id, kind: kindRaw, accountID: accountID, toAccountID: toAccountID, categoryID: categoryID, amountCents: amountCents, title: title, notes: notes, dayOfMonth: dayOfMonth, startMonth: startMonthRaw, endMonth: endMonthRaw, lastGeneratedMonth: lastGeneratedMonthRaw, isActive: isActive, createdAt: createdAt)
+    }
+
+    func apply(_ dto: RecurringRuleDTO) {
+        kindRaw = dto.kind
+        accountID = dto.accountID
+        toAccountID = dto.toAccountID
+        categoryID = dto.categoryID
+        amountCents = dto.amountCents
+        title = dto.title
+        notes = dto.notes
+        dayOfMonth = dto.dayOfMonth
+        startMonthRaw = dto.startMonth
+        endMonthRaw = dto.endMonth
+        // Non si torna mai indietro: i mesi già registrati su questo iPhone restano registrati.
+        lastGeneratedMonthRaw = max(lastGeneratedMonthRaw, dto.lastGeneratedMonth)
+        isActive = dto.isActive
+        createdAt = dto.createdAt
+    }
+}
+
 // MARK: - Servizio
 
 /// Esportazione (JSON e CSV) e importazione dei dati.
@@ -166,11 +267,13 @@ enum BackupService {
         let categories = try context.fetch(FetchDescriptor<MovementCategory>(sortBy: MovementCategory.standardSort))
         let movements = try context.fetch(FetchDescriptor<Movement>(sortBy: [SortDescriptor(\Movement.date)]))
         let budgets = try context.fetch(FetchDescriptor<Budget>(sortBy: [SortDescriptor(\Budget.startMonthRaw)]))
+        let rules = try context.fetch(FetchDescriptor<RecurringRule>(sortBy: [SortDescriptor(\RecurringRule.createdAt)]))
         return PocketBackup(
             accounts: accounts.map(\.dto),
             categories: categories.map(\.dto),
             movements: movements.map(\.dto),
-            budgets: budgets.map(\.dto)
+            budgets: budgets.map(\.dto),
+            recurringRules: rules.map(\.dto)
         )
     }
 
@@ -258,6 +361,19 @@ enum BackupService {
                 let budget = Budget(id: dto.id, accountID: dto.accountID, categoryID: dto.categoryID, limitCents: dto.limitCents, startMonth: MonthKey(rawValue: dto.startMonth) ?? .current)
                 budget.apply(dto)
                 context.insert(budget)
+                summary.inserted += 1
+            }
+        }
+
+        let rules = try index(context.fetch(FetchDescriptor<RecurringRule>()), by: \.id)
+        for dto in backup.recurringRules ?? [] {
+            if let existing = rules[dto.id] {
+                existing.apply(dto)
+                summary.updated += 1
+            } else {
+                let rule = RecurringRule(id: dto.id, kind: .expense, accountID: dto.accountID, categoryID: dto.categoryID, amountCents: dto.amountCents, dayOfMonth: dto.dayOfMonth, startMonth: MonthKey(rawValue: dto.startMonth) ?? .current)
+                rule.apply(dto)
+                context.insert(rule)
                 summary.inserted += 1
             }
         }

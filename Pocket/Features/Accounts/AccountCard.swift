@@ -17,9 +17,19 @@ struct AccountCard: View {
             HStack(alignment: .top, spacing: Theme.Spacing.m) {
                 CategoryIconView(systemName: account.iconName, color: color, size: 44)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(account.name)
-                        .font(.headline)
-                        .lineLimit(1)
+                    HStack(spacing: 6) {
+                        Text(account.name)
+                            .font(.headline)
+                            .lineLimit(1)
+                        if account.kind != .standard {
+                            Text(kindBadge)
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(color)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(color.opacity(0.14), in: Capsule())
+                        }
+                    }
                     if !account.details.isEmpty {
                         Text(account.details)
                             .font(.caption)
@@ -53,12 +63,22 @@ struct AccountCard: View {
             }
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("Saldo")
+                Text(account.kind == .loan ? "Debito residuo" : "Saldo")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                AmountText(cents: balanceCents, style: .balance, font: .title2.weight(.bold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                if account.kind == .loan {
+                    Text(Money.format(max(0, -balanceCents)))
+                        .font(.title2.weight(.bold))
+                        .fontDesign(.rounded)
+                        .monospacedDigit()
+                        .foregroundStyle(balanceCents < 0 ? Theme.expense : Theme.income)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                } else {
+                    AmountText(cents: balanceCents, style: .balance, font: .title2.weight(.bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
             }
 
             HStack(spacing: Theme.Spacing.l) {
@@ -80,6 +100,14 @@ struct AccountCard: View {
         .animation(.snappy, value: isSelected)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(account.name), saldo \(Money.format(balanceCents))\(isSelected ? ", selezionato" : "")")
+    }
+
+    private var kindBadge: String {
+        switch account.kind {
+        case .standard: ""
+        case .deposit: "DEPOSITO \(Percent.format(basisPoints: account.depositRateBasisPoints))"
+        case .loan: "PRESTITO"
+        }
     }
 
     private func miniFlow(systemImage: String, cents: Int, color: Color) -> some View {

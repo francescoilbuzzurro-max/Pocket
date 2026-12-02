@@ -24,6 +24,7 @@ struct CategoryEditorView: View {
     @State private var name: String
     @State private var iconName: String
     @State private var colorHex: String
+    @State private var spendingGroup: SpendingGroup
     @State private var errorMessage: String?
 
     init(mode: Mode, onSaved: ((MovementCategory) -> Void)? = nil) {
@@ -34,10 +35,12 @@ struct CategoryEditorView: View {
             _name = State(initialValue: "")
             _iconName = State(initialValue: kind == .expense ? "tag.fill" : "plus.circle.fill")
             _colorHex = State(initialValue: kind == .expense ? "#0EA5E9" : "#16A34A")
+            _spendingGroup = State(initialValue: .want)
         case .edit(let category):
             _name = State(initialValue: category.name)
             _iconName = State(initialValue: category.iconName)
             _colorHex = State(initialValue: category.colorHex)
+            _spendingGroup = State(initialValue: category.spendingGroup)
         }
     }
 
@@ -80,6 +83,21 @@ struct CategoryEditorView: View {
                     }
                 }
 
+                if kind == .expense {
+                    Section {
+                        Picker("Regola 50/30/20", selection: $spendingGroup) {
+                            ForEach(SpendingGroup.allCases) { group in
+                                Text(group.title).tag(group)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                    } header: {
+                        Text("Regola 50/30/20")
+                    } footer: {
+                        Text("\(spendingGroup.example). Bisogni al massimo 50% delle entrate, desideri al massimo 30%.")
+                    }
+                }
+
                 Section("Colore") {
                     ColorSwatchPicker(hex: $colorHex)
                 }
@@ -111,7 +129,7 @@ struct CategoryEditorView: View {
     }
 
     private func save() {
-        let draft = CategoryDraft(name: name, iconName: iconName, colorHex: colorHex, kind: kind)
+        let draft = CategoryDraft(name: name, iconName: iconName, colorHex: colorHex, kind: kind, spendingGroup: kind == .expense ? spendingGroup : nil)
         do {
             if let editedCategory {
                 try CategoryService.update(editedCategory, with: draft, in: context)

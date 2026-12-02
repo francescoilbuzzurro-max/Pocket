@@ -107,7 +107,10 @@ struct PersistenceTests {
         let first = DemoDataGenerator.makeBackup(now: now)
         let second = DemoDataGenerator.makeBackup(now: now)
         #expect(first == second)
-        #expect(first.accounts.count == 4)
+        #expect(first.accounts.count == 5)
+        #expect(first.accounts.contains { $0.kind == AccountKind.deposit.rawValue })
+        #expect(first.accounts.contains { $0.kind == AccountKind.loan.rawValue })
+        #expect(first.recurringRules?.count == 7)
         #expect(!first.budgets.isEmpty)
         #expect(first.movements.allSatisfy { $0.date <= now })
 
@@ -126,8 +129,16 @@ struct PersistenceTests {
 
         let container = DataStoreController.makeInMemoryContainer()
         try DemoSeeder.seed(into: container.mainContext, now: now)
-        #expect(try container.mainContext.fetchCount(FetchDescriptor<Account>()) == 4)
+        #expect(try container.mainContext.fetchCount(FetchDescriptor<Account>()) == 5)
         #expect(try container.mainContext.fetchCount(FetchDescriptor<Movement>()) == first.movements.count)
+
+        // Le regole registrano stipendio, affitto, interessi e rate dei mesi passati.
+        let report = AutomationService.run(in: container.mainContext, now: now)
+        #expect(report.recurring > 0)
+        #expect(report.interest > 0)
+        #expect(report.installments > 0)
+        let again = AutomationService.run(in: container.mainContext, now: now)
+        #expect(again.total == 0)
     }
 
     @Test("Preferenze dei widget salvate")

@@ -17,8 +17,12 @@ struct SeededGenerator: RandomNumberGenerator {
     }
 }
 
-/// Crea dati dimostrativi realistici: quattro conti, alcuni mesi di movimenti,
-/// trasferimenti, una categoria personalizzata e alcuni budget.
+/// Crea dati dimostrativi realistici: cinque conti (tra cui un conto deposito e un
+/// prestito), alcuni mesi di movimenti, trasferimenti, movimenti ricorrenti,
+/// una categoria personalizzata e alcuni budget.
+///
+/// Stipendio, affitto, abbonamenti, accantonamento, interessi e rate NON sono nel
+/// backup: li registra `AutomationService` dalle regole, esattamente come nell'uso reale.
 ///
 /// I dati vengono inseriti SOLO nell'archivio dimostrativo (vedi `DataStoreController`).
 enum DemoDataGenerator {
@@ -26,6 +30,7 @@ enum DemoDataGenerator {
     static let cashID = demoID("0002")
     static let savingsID = demoID("0003")
     static let prepaidID = demoID("0004")
+    static let loanID = demoID("0005")
     static let petsCategoryID = demoID("00C1")
 
     static func makeBackup(now: Date = Date(), months: Int = 7, calendar: Calendar = .pocket) -> PocketBackup {
@@ -34,11 +39,33 @@ enum DemoDataGenerator {
         let firstMonth = currentMonth.adding(months: -(max(1, months) - 1))
         let accountsCreatedAt = firstMonth.startDate(calendar: calendar).addingTimeInterval(-3600)
 
+        let loanStart = calendar.date(from: DateComponents(year: firstMonth.year, month: firstMonth.month, day: 3, hour: 10)) ?? accountsCreatedAt
+
+        var savings = AccountDTO(id: savingsID, name: "Risparmi", iconName: "chart.line.uptrend.xyaxis", colorHex: "#F59E0B", initialBalanceCents: 3_000_00, details: "Conto deposito per imprevisti e vacanze", sortOrder: 2, createdAt: accountsCreatedAt)
+        savings.kind = AccountKind.deposit.rawValue
+        savings.depositRateBasisPoints = 300
+        savings.depositIsCompound = true
+        savings.depositFrequencyMonths = 1
+        savings.depositAppliesTax = true
+        savings.depositStartDate = firstMonth.startDate(calendar: calendar)
+        savings.depositCreditedThrough = 0
+
+        var loan = AccountDTO(id: loanID, name: "Prestito auto", iconName: "car.fill", colorHex: "#DC2626", initialBalanceCents: -4_000_00, details: "Auto usata", sortOrder: 4, createdAt: accountsCreatedAt)
+        loan.kind = AccountKind.loan.rawValue
+        loan.loanPrincipalCents = 4_000_00
+        loan.loanRateBasisPoints = 590
+        loan.loanMonths = 36
+        loan.loanStartDate = loanStart
+        loan.loanPaymentDay = 10
+        loan.loanPaymentAccountID = checkingID
+        loan.loanInstallmentsDone = 0
+
         let accounts = [
-            AccountDTO(id: checkingID, name: "Conto corrente", iconName: "building.columns.fill", colorHex: "#4F46E5", initialBalanceCents: 1_250_00, details: "Conto principale per stipendio e spese", sortOrder: 0, createdAt: accountsCreatedAt),
+            AccountDTO(id: checkingID, name: "Conto corrente", iconName: "building.columns.fill", colorHex: "#4F46E5", initialBalanceCents: 2_250_00, details: "Conto principale per stipendio e spese", sortOrder: 0, createdAt: accountsCreatedAt),
             AccountDTO(id: cashID, name: "Contanti", iconName: "banknote.fill", colorHex: "#16A34A", initialBalanceCents: 80_00, details: "Portafoglio", sortOrder: 1, createdAt: accountsCreatedAt),
-            AccountDTO(id: savingsID, name: "Risparmi", iconName: "chart.line.uptrend.xyaxis", colorHex: "#F59E0B", initialBalanceCents: 3_000_00, details: "Fondo per imprevisti e vacanze", sortOrder: 2, createdAt: accountsCreatedAt),
+            savings,
             AccountDTO(id: prepaidID, name: "Carta prepagata", iconName: "creditcard.fill", colorHex: "#EC4899", initialBalanceCents: 40_00, details: "Acquisti online", sortOrder: 3, createdAt: accountsCreatedAt),
+            loan,
         ]
 
         let categories = [
@@ -87,8 +114,7 @@ enum DemoDataGenerator {
         for offset in 0..<max(1, months) {
             let month = firstMonth.adding(months: offset)
 
-            // Entrate
-            add(.income, 1_650_00, account: checkingID, category: DefaultCategories.salary, month: month, day: 27, hour: 9, title: "Stipendio")
+            // Entrate (lo stipendio è un movimento ricorrente)
             if offset % 3 == 1 {
                 add(.income, amount(40_00...150_00), account: checkingID, category: DefaultCategories.sales, month: month, day: 12, title: "Vendita usato online")
             }
@@ -99,13 +125,8 @@ enum DemoDataGenerator {
                 add(.income, amount(15_00...45_00), account: prepaidID, category: DefaultCategories.refunds, month: month, day: 9, title: "Rimborso reso online")
             }
 
-            // Spese fisse del conto corrente
-            add(.expense, 520_00, account: checkingID, category: DefaultCategories.home, month: month, day: 2, hour: 8, title: "Affitto")
+            // Spese fisse: affitto e abbonamenti sono movimenti ricorrenti; le bollette cambiano ogni mese.
             add(.expense, amount(55_00...95_00), account: checkingID, category: DefaultCategories.home, month: month, day: 11, title: "Bollette luce e gas")
-            add(.expense, 35_00, account: checkingID, category: DefaultCategories.transport, month: month, day: 1, hour: 7, title: "Abbonamento mezzi")
-            add(.expense, 12_99, account: checkingID, category: DefaultCategories.subscriptions, month: month, day: 5, title: "Servizio di streaming")
-            add(.expense, 10_99, account: checkingID, category: DefaultCategories.subscriptions, month: month, day: 15, title: "Musica in streaming")
-            add(.expense, 9_99, account: checkingID, category: DefaultCategories.technology, month: month, day: 20, title: "Spazio cloud", notes: "Piano mensile")
 
             // Spesa alimentare settimanale
             for week in 0..<4 {
@@ -148,8 +169,7 @@ enum DemoDataGenerator {
                 add(.expense, 95_00, account: savingsID, category: DefaultCategories.travel, month: month, day: 10, title: "Ristorante in vacanza")
             }
 
-            // Trasferimenti tra conti
-            transfer(200_00, from: checkingID, to: savingsID, month: month, day: 28, title: "Accantonamento mensile")
+            // Trasferimenti tra conti (l'accantonamento mensile è ricorrente)
             transfer(100_00, from: checkingID, to: cashID, month: month, day: 6, title: "Prelievo bancomat")
             transfer(amount(30_00...60_00), from: checkingID, to: prepaidID, month: month, day: 16, title: "Ricarica carta")
         }
@@ -164,12 +184,26 @@ enum DemoDataGenerator {
             BudgetDTO(id: demoID("0B06"), accountID: cashID, categoryID: DefaultCategories.food, limitCents: 90_00, startMonth: start, endMonth: nil, repeatsMonthly: true, createdAt: accountsCreatedAt),
         ]
 
+        func rule(_ suffix: String, _ kind: RecurringKind, _ cents: Int, account: UUID, to: UUID? = nil, category: UUID?, day: Int, title: String, notes: String = "") -> RecurringRuleDTO {
+            RecurringRuleDTO(id: demoID(suffix), kind: kind.rawValue, accountID: account, toAccountID: to, categoryID: category, amountCents: cents, title: title, notes: notes, dayOfMonth: day, startMonth: start, endMonth: nil, lastGeneratedMonth: 0, isActive: true, createdAt: accountsCreatedAt)
+        }
+        let rules = [
+            rule("0A01", .income, 1_650_00, account: checkingID, category: DefaultCategories.salary, day: 27, title: "Stipendio"),
+            rule("0A02", .expense, 520_00, account: checkingID, category: DefaultCategories.home, day: 2, title: "Affitto"),
+            rule("0A03", .expense, 35_00, account: checkingID, category: DefaultCategories.transport, day: 1, title: "Abbonamento mezzi"),
+            rule("0A04", .expense, 12_99, account: checkingID, category: DefaultCategories.subscriptions, day: 5, title: "Servizio di streaming"),
+            rule("0A05", .expense, 10_99, account: checkingID, category: DefaultCategories.subscriptions, day: 15, title: "Musica in streaming"),
+            rule("0A06", .expense, 9_99, account: checkingID, category: DefaultCategories.technology, day: 20, title: "Spazio cloud", notes: "Piano mensile"),
+            rule("0A07", .transfer, 200_00, account: checkingID, to: savingsID, category: nil, day: 28, title: "Accantonamento mensile"),
+        ]
+
         return PocketBackup(
             exportedAt: now,
             accounts: accounts,
             categories: categories,
             movements: movements.sorted { $0.date < $1.date },
-            budgets: budgets
+            budgets: budgets,
+            recurringRules: rules
         )
     }
 

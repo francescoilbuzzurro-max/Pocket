@@ -34,8 +34,15 @@ struct CategoriesView: View {
                     } label: {
                         HStack(spacing: Theme.Spacing.m) {
                             CategoryIconView(systemName: category.iconName, color: Color(hex: category.colorHex), size: 34)
-                            Text(category.name)
-                                .foregroundStyle(.primary)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(category.name)
+                                    .foregroundStyle(.primary)
+                                if category.kind == .expense {
+                                    Text(category.spendingGroup.title)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
                             Spacer()
                             if category.isDefault {
                                 Image(systemName: "lock.fill")
@@ -61,7 +68,9 @@ struct CategoriesView: View {
                     }
                 }
             } footer: {
-                Text("Le categorie predefinite (con il lucchetto) si possono personalizzare ma non eliminare. Le nuove categorie compaiono subito nella registrazione, nei filtri, nei grafici e nei budget.")
+                Text(kind == .expense
+                     ? "Le categorie predefinite (con il lucchetto) si possono personalizzare ma non eliminare. Sotto il nome vedi se contano come bisogni o desideri nella regola 50/30/20: tocca una categoria per cambiarlo."
+                     : "Le categorie predefinite (con il lucchetto) si possono personalizzare ma non eliminare. Le nuove categorie compaiono subito nella registrazione, nei filtri, nei grafici e nei budget.")
             }
         }
         .navigationTitle("Categorie")

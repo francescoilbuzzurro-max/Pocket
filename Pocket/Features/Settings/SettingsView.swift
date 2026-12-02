@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct SettingsView: View {
     @Environment(DataStoreController.self) private var store
     @Environment(CloudSyncMonitor.self) private var sync
+    @Environment(InflationStore.self) private var inflation
     @Environment(AppState.self) private var appState
     @Environment(\.modelContext) private var context
     @AppStorage(AppearancePreference.storageKey) private var appearance: AppearancePreference = .system
@@ -49,7 +50,14 @@ struct SettingsView: View {
                 } label: {
                     Label("Categorie", systemImage: "tag")
                 }
+                NavigationLink {
+                    RecurringRulesView()
+                } label: {
+                    Label("Movimenti ricorrenti", systemImage: "arrow.triangle.2.circlepath")
+                }
             }
+
+            inflationSection
 
             iCloudSection
 
@@ -72,7 +80,7 @@ struct SettingsView: View {
             } header: {
                 Text("Dati e backup")
             } footer: {
-                Text("Il backup JSON contiene conti, categorie, movimenti e budget. L'importazione aggiunge o aggiorna i dati senza eliminare nulla. Il CSV si apre con Numbers o Excel.")
+                Text("Il backup JSON contiene conti (anche depositi e prestiti), categorie, movimenti, budget e movimenti ricorrenti. L'importazione aggiunge o aggiorna i dati senza eliminare nulla. Il CSV si apre con Numbers o Excel.")
             }
 
             Section {
@@ -139,6 +147,46 @@ struct SettingsView: View {
         }
         .task {
             await sync.refreshAccountStatus()
+        }
+    }
+
+    // MARK: Inflazione
+
+    private var inflationSection: some View {
+        Section {
+            if let latest = inflation.index.latestMonth {
+                LabeledContent("Ultimo dato disponibile", value: latest.title())
+            }
+            if let year = inflation.index.latestYearFactor {
+                LabeledContent("Inflazione su 12 mesi", value: "\(Percent.change(fromFactor: year)) (×\(Percent.factor(year, digits: 3)))")
+            }
+            if let updated = inflation.lastUpdated {
+                LabeledContent("Aggiornato", value: updated.formatted(.relative(presentation: .named).locale(.pocket)))
+            }
+            Button {
+                Task { await inflation.refresh() }
+            } label: {
+                HStack {
+                    Label("Aggiorna ora", systemImage: "arrow.clockwise")
+                    if inflation.isLoading {
+                        Spacer()
+                        ProgressView()
+                    }
+                }
+            }
+            .disabled(inflation.isLoading)
+            if let error = inflation.lastError {
+                Text(error)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.warning)
+            }
+            Link(destination: InflationStore.sourceWebsite) {
+                Label("Fonte ufficiale: BCE Data Portal", systemImage: "safari")
+            }
+        } header: {
+            Text("Inflazione")
+        } footer: {
+            Text("Indice armonizzato dei prezzi al consumo (HICP) per l'Italia, pubblicato da Eurostat e dalla Banca Centrale Europea. Pocket lo aggiorna da solo; senza connessione usa l'ultimo dato salvato.")
         }
     }
 

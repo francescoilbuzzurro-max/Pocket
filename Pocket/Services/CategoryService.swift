@@ -6,6 +6,8 @@ struct CategoryDraft: Equatable {
     var iconName: String
     var colorHex: String
     var kind: CategoryKind
+    /// Regola 50/30/20 (solo uscite). Nil = scelta automatica.
+    var spendingGroup: SpendingGroup? = nil
 }
 
 /// Gestione delle categorie personalizzate.
@@ -28,6 +30,9 @@ enum CategoryService {
             kind: draft.kind,
             sortOrder: nextOrder
         )
+        if draft.kind == .expense, let group = draft.spendingGroup {
+            category.spendingGroup = group
+        }
         context.insert(category)
         try context.save()
         return category
@@ -40,6 +45,9 @@ enum CategoryService {
         category.name = name
         category.iconName = draft.iconName
         category.colorHex = draft.colorHex
+        if category.kind == .expense, let group = draft.spendingGroup {
+            category.spendingGroup = group
+        }
         try context.save()
     }
 
@@ -64,6 +72,9 @@ enum CategoryService {
         }
         let budgets = try context.fetch(FetchDescriptor<Budget>(predicate: #Predicate<Budget> { $0.categoryID == target }))
         for budget in budgets { context.delete(budget) }
+        // Anche i movimenti ricorrenti passano ad "Altro".
+        let rules = try context.fetch(FetchDescriptor<RecurringRule>(predicate: #Predicate<RecurringRule> { $0.categoryID == target }))
+        for rule in rules { rule.categoryID = fallback }
         context.delete(category)
         try context.save()
     }

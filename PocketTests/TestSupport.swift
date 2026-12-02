@@ -8,6 +8,8 @@ struct TestMovement: MovementRecord {
     var kind: MovementKind
     var date: Date
     var categoryID: UUID? = nil
+    var autoSourceRaw: String = ""
+    var recurringRuleID: UUID? = nil
 }
 
 /// Budget "semplice" per testare la logica dei budget senza database.

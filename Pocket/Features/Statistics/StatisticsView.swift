@@ -43,6 +43,7 @@ struct StatisticsScreen: View {
     var accounts: [Account] = []
 
     @Environment(AppState.self) private var appState
+    @Environment(InflationStore.self) private var inflation
     @Query private var movements: [Movement]
     @Query(sort: MovementCategory.standardSort) private var categories: [MovementCategory]
     @State private var period: StatsPeriod = .month
@@ -89,6 +90,8 @@ struct StatisticsScreen: View {
                         EmptyCardMessage(text: "Servono almeno due mesi di storico per disegnare l'andamento.", systemImage: "chart.xyaxis.line")
                     }
                 }
+
+                realValueCard(stats)
 
                 summaryCard(stats)
 
@@ -153,6 +156,35 @@ struct StatisticsScreen: View {
                 ToolbarItem(placement: .topBarLeading) {
                     AccountSwitcherMenu(accounts: accounts, selected: account)
                 }
+            }
+        }
+    }
+
+    private func realValueCard(_ stats: StatisticsData) -> some View {
+        let real = inflation.index.realBalances(stats.balancePoints)
+        let base = stats.balancePoints.first?.month
+        let last = stats.balancePoints.last
+        let factor = base.flatMap { base in last.flatMap { inflation.index.factor(from: base, to: $0.month) } }
+
+        return PocketCard {
+            CardHeader(title: "Valore reale del saldo", systemImage: "cart.fill") {
+                Text("Inflazione")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if real.count > 1, let base, let factor, let realLast = real.last {
+                RealValueChart(nominal: stats.balancePoints, real: real, tint: Color(hex: account.colorHex))
+                    .frame(height: 180)
+                Text("In euro di \(base.title().lowercased()): da allora i prezzi sono cambiati di ×\(Percent.factor(factor, digits: 3)) (\(Percent.change(fromFactor: factor))). Saldo reale a fine periodo: **\(Money.format(realLast.balanceCents))**.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                if let latest = inflation.index.latestMonth {
+                    Text("Fonte: \(InflationStore.sourceName). Ultimo dato: \(latest.title().lowercased()).")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
+            } else {
+                EmptyCardMessage(text: "Servono almeno due mesi di storico per confrontare saldo nominale e reale.", systemImage: "cart")
             }
         }
     }

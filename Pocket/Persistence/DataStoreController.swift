@@ -35,7 +35,10 @@ final class DataStoreController {
         }
     }
 
-    static let schema = Schema([Account.self, Movement.self, MovementCategory.self, Budget.self])
+    /// Il modello `RecurringRule` e i nuovi campi della versione 1.1 hanno valori
+    /// predefiniti: l'archivio esistente viene aggiornato automaticamente (migrazione
+    /// leggera di SwiftData) senza perdere dati.
+    static let schema = Schema([Account.self, Movement.self, MovementCategory.self, Budget.self, RecurringRule.self])
     static let demoModeKey = "pocket.demoMode"
 
     private(set) var mode: Mode
@@ -89,12 +92,21 @@ final class DataStoreController {
         let context = container.mainContext
         try DataMaintenance.deleteAllData(in: context)
         try DemoSeeder.seed(into: context)
+        runAutomations()
     }
 
     // MARK: Manutenzione
 
     func runMaintenance() {
         DataMaintenance.prepare(container.mainContext)
+        runAutomations()
+    }
+
+    /// Registra i movimenti ricorrenti, gli interessi e le rate arrivati a scadenza.
+    /// Nei test automatici non viene eseguito da solo (i test lo chiamano esplicitamente).
+    func runAutomations(now: Date = Date()) {
+        guard runtime != .testing else { return }
+        AutomationService.run(in: container.mainContext, now: now)
     }
 
     func saveIfNeeded() {
@@ -109,6 +121,7 @@ final class DataStoreController {
             let count = (try? context.fetchCount(FetchDescriptor<Account>())) ?? 0
             if count == 0 { try? DemoSeeder.seed(into: context) }
         }
+        runAutomations()
     }
 
     // MARK: Creazione dei contenitori

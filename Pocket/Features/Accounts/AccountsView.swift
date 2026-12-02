@@ -47,7 +47,7 @@ struct AccountsView: View {
                     }
 
                     HStack(spacing: Theme.Spacing.m) {
-                        ActionTile(title: "Nuovo conto", systemImage: "plus.circle.fill", tint: Theme.accent) {
+                        ActionTile(title: "Nuovo conto o prestito", systemImage: "plus.circle.fill", tint: Theme.accent) {
                             editorTarget = AccountEditorTarget(account: nil)
                         }
                         ActionTile(title: "Trasferimento", systemImage: "arrow.left.arrow.right.circle.fill", tint: Theme.transfer) {
@@ -67,9 +67,15 @@ struct AccountsView: View {
                                 Divider().padding(.leading, 60)
                             }
                             NavigationLink {
+                                RecurringRulesView()
+                            } label: {
+                                ManagementRow(title: "Movimenti ricorrenti", subtitle: "Spese fisse, abbonamenti, stipendio", systemImage: "arrow.triangle.2.circlepath", tint: Theme.income)
+                            }
+                            Divider().padding(.leading, 60)
+                            NavigationLink {
                                 CategoriesView()
                             } label: {
-                                ManagementRow(title: "Categorie", subtitle: "Predefinite e personalizzate", systemImage: "square.grid.2x2.fill", tint: Theme.accent)
+                                ManagementRow(title: "Categorie", subtitle: "Predefinite, personalizzate e regola 50/30/20", systemImage: "square.grid.2x2.fill", tint: Theme.accent)
                             }
                             Divider().padding(.leading, 60)
                             NavigationLink {
