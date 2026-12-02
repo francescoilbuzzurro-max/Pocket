@@ -392,7 +392,11 @@ struct AutomationTests {
         try source.context.save()
 
         let data = try BackupService.jsonData(from: source.context)
-        let destination = DataStoreController.makeInMemoryContainer().mainContext
+        // Il contenitore va tenuto in vita: un ModelContext senza il suo contenitore fa
+        // terminare l'app (è quello che faceva fallire questo test).
+        let destinationContainer = DataStoreController.makeInMemoryContainer()
+        defer { withExtendedLifetime(destinationContainer) {} }
+        let destination = destinationContainer.mainContext
         try BackupService.importBackup(data, into: destination)
 
         #expect(try destination.fetchCount(FetchDescriptor<RecurringRule>()) == 1)
